@@ -1,15 +1,21 @@
 #include <raylib.h>
+<<<<<<< HEAD
 #include <stdlib.h>
+=======
+#define INPUT_BUFFER_SIZE 2
+>>>>>>> 2c918fa (Finished snake movement)
 
 typedef struct Snake{
     int len;
     Vector2 dir;
+    Vector2 input_buffer[2];
+    int input_count;
     Rectangle segments[100];
     int segment_size;
 } Snake;
 
 Snake initSnake(){
-    Snake snake;
+    Snake snake = {0};
     snake.len = 3;
     snake.dir = (Vector2){1, 0};
     snake.segment_size = 50;
@@ -26,7 +32,67 @@ void drawSnake(Snake *snake){
     }
 }
 
+void queueSnake(Snake *snake, Vector2 new_dir){
+    if(snake->input_count >= INPUT_BUFFER_SIZE){
+        return;
+    }
+    
+    Vector2 last_dir = snake->dir;
+
+    if(snake->input_count > 0){
+        last_dir = snake->input_buffer[snake->input_count - 1];
+    }
+
+    // prevent 180 turns
+    if(new_dir.x == -last_dir.x && new_dir.y == -last_dir.y){
+        return;
+    }
+
+    // ignore same direction
+    if(new_dir.x == last_dir.x && new_dir.y == last_dir.y){
+        return;
+    }
+
+    // add the input to buffer
+    snake->input_buffer[snake->input_count] = new_dir;
+    snake->input_count++;
+}
+
+void inputSnake(Snake *snake){
+    int key = GetKeyPressed();
+
+    while(!key == 0){
+        switch(key){
+            case KEY_W:
+                queueSnake(snake, (Vector2){0, -1});
+                break;
+            case KEY_S:
+                queueSnake(snake, (Vector2){0, 1});
+                break;
+            case KEY_D:
+                queueSnake(snake, (Vector2){1, 0});
+                break;
+            case KEY_A:
+                queueSnake(snake, (Vector2){-1, 0});
+                break;
+        }
+
+        key = GetKeyPressed();
+    }
+}
+
 void updateSnake(Snake *snake){
+    // process the input buffer
+    if(snake->input_count > 0){
+        snake->dir = snake->input_buffer[0];
+
+        for(int i = 0; i < snake->input_count - 1; i++){
+            snake->input_buffer[i] = snake->input_buffer[i + 1];
+        }
+        
+        snake->input_count--;
+    }
+
     // work backwards, replace last segment with segment infront of it
     for(int i = snake->len - 1; i > 0; i--){
         snake->segments[i] = snake->segments[i - 1];
@@ -102,6 +168,7 @@ int main(){
         DrawRectangleRec(left_edge, GRAY);
         DrawRectangleRec(right_edge, GRAY);
 
+        inputSnake(&snake);
         drawSnake(&snake);
         drawApple(&apple);
 
