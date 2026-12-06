@@ -1,0 +1,13 @@
+# VS Code configuration
+.vscode/
+
+# Compiled executables
+*.exe
+*.out
+Snake
+
+# Object files
+*.o
+
+# macOS system files
+.DS_Store
