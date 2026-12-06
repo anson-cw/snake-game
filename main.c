@@ -1,16 +1,12 @@
 #include <raylib.h>
-<<<<<<< HEAD
-#include <stdlib.h>
-=======
 #define INPUT_BUFFER_SIZE 2
->>>>>>> 2c918fa (Finished snake movement)
 
 typedef struct Snake{
     int len;
     Vector2 dir;
     Vector2 input_buffer[2];
     int input_count;
-    Rectangle segments[100];
+    Rectangle segments[312];
     int segment_size;
 } Snake;
 
@@ -19,7 +15,7 @@ Snake initSnake(){
     snake.len = 3;
     snake.dir = (Vector2){1, 0};
     snake.segment_size = 50;
-    for(int i = 0; i < 3; i++){
+    for(int i = 0; i < snake.len; i++){
         snake.segments[i] = (Rectangle){340 - (i * 50), 335, snake.segment_size, snake.segment_size};
     }
 
@@ -104,31 +100,69 @@ void updateSnake(Snake *snake){
 
 typedef struct Apple{
     Rectangle body;
-    Vector2 pos;
     int apple_counter;
 } Apple;
 
 Apple initApple(){
     Apple apple;
-    apple.pos = (Vector2){940, 335};
     apple.apple_counter = 1;
-    apple.body = (Rectangle){840, 335, 50, 50, GREEN};
+    apple.body = (Rectangle){840, 335, 50, 50};
 
     return apple;
 }
 
-void spawnApple(Apple *apple){
-    if(apple->apple_counter == 0){
-
-        apple->body.x = 40 + (GetRandomValue(0, 23) * 50);
-        apple->body.y = 35 + (GetRandomValue(0, 12) * 50);
-
-        apple->apple_counter += 1;
-    }
-}
-
 void drawApple(Apple *apple){
     DrawRectangle(apple->body.x, apple->body.y, 50, 50, RED);
+}
+
+void updateApple(Apple *apple, Snake *snake){
+    // make sure apple can't spawn inside the snake
+    bool valid_pos;
+
+    do{
+        valid_pos = true;
+
+        apple->body.x = 40 + GetRandomValue(0, 23) * 50;
+        apple->body.y = 35 + GetRandomValue(0, 12) * 50;
+
+        for(int i = 0; i < snake->len; i++){
+            if(CheckCollisionRecs(apple->body, snake->segments[i])){
+                valid_pos = false;
+                break;
+            }
+        }
+
+    }while(!valid_pos);
+
+    apple->apple_counter += 1;
+}
+
+void gameEnd(){
+    DrawText("GAME OVER", 400, 300, 75, WHITE);
+    DrawText("Press Enter to play again!", 300, 500, 50, WHITE);
+}
+
+bool collisionCheck(Snake *snake, Apple *apple){
+    // if snake is going outside of map limits
+    if(snake->segments[0].x < 40 || snake->segments[0].x >= 1240
+       || snake->segments[0].y >= 685 || snake->segments[0].y < 35){
+        return true;
+    }
+    // self collision
+    for(int i = 4; i < snake->len; i++){
+        // snake can only collide with itself starting with the 5th segment
+        if((snake->segments[0].x == snake->segments[i].x) &&
+           (snake->segments[0].y) == snake->segments[i].y){
+            return true;
+        }
+    }
+    // apple collision
+    if(snake->segments[0].x == apple->body.x && snake->segments[0].y == apple->body.y){
+        snake->len++;
+        apple->apple_counter--;
+        updateApple(apple, snake);
+    }
+    return false;   
 }
 
 Rectangle top_edge = (Rectangle){0, 0, 1280, 35};
@@ -141,6 +175,7 @@ int main(){
     InitWindow(1280, 720, "Snake");
     Snake snake = initSnake();
     Apple apple = initApple();
+    bool game_over = false;
 
     float move_timer = 0.00f;
     float move_interval = 0.15f;
@@ -148,29 +183,51 @@ int main(){
     while(!WindowShouldClose()){
 
         float dt = GetFrameTime();
-        
-        // snake movement
-        move_timer += dt;
 
-        if(move_timer >= move_interval){
-            updateSnake(&snake);
-            move_timer -= move_interval;
+        if(!game_over){
+            // snake movement
+            inputSnake(&snake);
+
+            move_timer += dt;
+
+            if(move_timer >= move_interval){
+                // saving previous snake state to prevent it from clipping
+                // wall or itself when the player loses
+                Snake previous_snake = snake;
+
+                updateSnake(&snake);
+                move_timer -= move_interval;
+
+                game_over = collisionCheck(&snake, &apple);
+
+                if(game_over){
+                    snake = previous_snake;
+                }
+            }
+        }
+        else if(IsKeyPressed(KEY_ENTER)){
+            snake = initSnake();
+            apple = initApple();
+
+            move_timer = 0.00f;
+            game_over = false;
         }
 
         BeginDrawing();
         ClearBackground(BLACK);
-
-        spawnApple(&apple);
 
         // display map
         DrawRectangleRec(top_edge, GRAY);
         DrawRectangleRec(bottom_edge, GRAY);
         DrawRectangleRec(left_edge, GRAY);
         DrawRectangleRec(right_edge, GRAY);
-
-        inputSnake(&snake);
+        
         drawSnake(&snake);
         drawApple(&apple);
+
+        if(game_over){
+            gameEnd();
+        }
 
         EndDrawing();
     }
